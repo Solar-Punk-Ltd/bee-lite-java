@@ -25,7 +25,6 @@ type MobileNode interface {
 	GetStampCount() int
 	GetStamp(index int) *StampData
 	BuyStamp(amountString string, depthString string, name string, immutable bool) (string, error)
-	GetBandwidthStats() *ReadableBandwidthStats
 	Upload(batchIdHex, filename, contentType string,
 		act bool,
 		historyAddressHex string,
@@ -135,7 +134,6 @@ func (m *MobileNodeImp) Download(hash string) (*FileDownloadResult, error) {
 		return nil, err
 	}
 
-	m.beeClient.ClearBandwidthStats()
 	ref, fileName, err := m.beeClient.GetBzz(context.Background(), dlAddr, nil, nil, nil)
 	if err != nil {
 		if errors.Is(err, beelite.ErrFailedToGetBzzReference) {
@@ -161,9 +159,7 @@ func (m *MobileNodeImp) Download(hash string) (*FileDownloadResult, error) {
 	m.beeClient.GetLogger().Info("download succeeded", "fileName", fileName, "size", len(data))
 	result = &File{Name: fileName, Data: data}
 
-	stats := m.GetBandwidthStats()
-
-	return &FileDownloadResult{File: result, Stats: stats}, nil
+	return &FileDownloadResult{File: result, Stats: nil}, nil
 }
 
 func (m *MobileNodeImp) Upload(batchIdHex, filename, contentType string,
@@ -174,25 +170,12 @@ func (m *MobileNodeImp) Upload(batchIdHex, filename, contentType string,
 	content []byte) (fileUploadResult *FileUploadResult, err error) {
 
 	historyAddress := swarm.MustParseHexAddress(historyAddressHex)
-	m.beeClient.ClearBandwidthStats()
 	reference, newHistoryAddress, err := m.uploadManager.Upload(batchIdHex, filename, contentType, act, historyAddress, encrypt, redundancyLevel, content)
 	if err != nil {
 		return nil, err
 	}
 
-	stats := m.GetBandwidthStats()
-
-	return &FileUploadResult{ReferenceHex: reference.String(), HistoryAddressHex: newHistoryAddress.String(), Stats: stats}, nil
-}
-
-func (m *MobileNodeImp) GetBandwidthStats() *ReadableBandwidthStats {
-	stats := m.beeClient.GetBandwidthStats()
-	return &ReadableBandwidthStats{
-		TotalInMB:   stats.TotalInMB,
-		TotalOutMB:  stats.TotalOutMB,
-		RateInMBps:  stats.RateInMBps,
-		RateOutMBps: stats.RateOutMBps,
-	}
+	return &FileUploadResult{ReferenceHex: reference.String(), HistoryAddressHex: newHistoryAddress.String(), Stats: nil}, nil
 }
 
 // TODO remove later - ReactNative app still using it
